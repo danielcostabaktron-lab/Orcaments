@@ -270,8 +270,16 @@ tr.click:hover .num{color:var(--limedeep)}
 .bar .bt:hover .br{opacity:1}
 /* faixa horizontal fixada */
 .rail{position:relative;background:var(--ink);color:#fff;overflow:hidden}
-.rail-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:22px clamp(18px,4vw,44px) 0;color:#9aa59d;font:500 11px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase}
-.rail-t{display:flex;gap:18px;padding:22px clamp(18px,4vw,44px) 30px;will-change:transform}
+.rail-h{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px clamp(18px,4vw,44px) 0;color:#9aa59d;font:500 11px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase}
+.rail-nav{display:flex;gap:8px}
+.rail-nav button{width:38px;height:38px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:50%;display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s,border-color .2s,opacity .2s;font-size:15px;line-height:1}
+.rail-nav button:hover:not(:disabled){background:var(--lime);color:var(--ink);border-color:var(--lime)}
+.rail-nav button:disabled{opacity:.3;cursor:default}
+.rail-t{display:flex;gap:18px;padding:22px clamp(18px,4vw,44px) 30px;scroll-padding-left:clamp(18px,4vw,44px);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.rail-t::-webkit-scrollbar{display:none}
+.rail-t.drag{cursor:grabbing;scroll-snap-type:none;scroll-behavior:auto}
+.rail-t.drag *{pointer-events:none}
+.rc{scroll-snap-align:start}
 .rc{flex:0 0 min(78vw,420px);border:1px solid rgba(255,255,255,.16);padding:20px;display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,.02)}
 .rc .i{color:var(--lime);font:500 11px/1 var(--f-body);letter-spacing:.12em}
 .rc .nm{font:700 clamp(20px,2.4vw,30px)/1.05 var(--f-disp);text-transform:uppercase;word-break:break-word}
@@ -281,9 +289,8 @@ tr.click:hover .num{color:var(--limedeep)}
 .rc .gr b{font:600 13px/1 var(--f-body);font-variant-numeric:tabular-nums}
 .rail-p{height:2px;background:rgba(255,255,255,.14);margin:0 clamp(18px,4vw,44px) 24px}
 .rail-p i{display:block;height:100%;width:0;background:var(--lime)}
-.pin-spacer{background:var(--ink)}
 @media (max-width:700px){.banner{position:static;max-width:none;margin:78px 16px 0}}
-@media (max-width:760px){.rail-t{overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}.rc{scroll-snap-align:start}.rail-p{display:none}.rail-h{flex-wrap:wrap}}
+@media (max-width:760px){.rail-t{scroll-snap-type:x mandatory}.rail-h{flex-wrap:wrap;row-gap:10px}.rail-nav{display:none}}
 /* preview flutuante */
 #pv{position:fixed;left:0;top:0;z-index:150;pointer-events:none;opacity:0;background:var(--ink);color:#fff;padding:12px 14px;min-width:190px;box-shadow:0 18px 50px rgba(11,13,12,.3)}
 #pv b{display:block;font:700 13px/1.2 var(--f-disp);text-transform:uppercase;letter-spacing:.02em;margin-bottom:8px;color:var(--lime)}
@@ -405,8 +412,13 @@ const total=r=>tItens(r)+tCustos(r);
 function lines(){
   const out=[];
   for(const r of R){
-    for(const i of r.itens||[])out.push({r,empresa:r.empresa,tipo:r.tipo,data:r.data,numero:r.numero,equip:i.equip||'',serv:i.serv||'',desc:'',qtd:+i.qtd||0,qtxt:String(+i.qtd||0),vu:+i.vu||0,total:(+i.qtd||0)*(+i.vu||0)});
-    for(const c of r.custos||[])out.push({r,empresa:r.empresa,tipo:r.tipo,data:r.data,numero:r.numero,equip:'',serv:c.tipo,desc:c.desc||'',qtd:(+c.q1||0)*(+c.q2||0),qtxt:(+c.q1||0)+' × '+(+c.q2||0)+' dia(s)',vu:+c.vu||0,total:(+c.q1||0)*(+c.q2||0)*(+c.vu||0)});
+    for(const i of r.itens||[])out.push({r,empresa:r.empresa,tipo:r.tipo,data:r.data,numero:r.numero,equip:i.equip||'',escopo:'',serv:i.serv||'',desc:'',qtd:+i.qtd||0,qtxt:String(+i.qtd||0),vu:+i.vu||0,total:(+i.qtd||0)*(+i.vu||0)});
+    const eqs=uniqueNames((r.itens||[]).map(i=>i.equip));
+    for(const c of r.custos||[]){
+      /* amarra o custo ao equipamento escolhido; se o orçamento só tem um, é ele */
+      const eq=(c.equip||'').trim()||(eqs.length===1?eqs[0]:'');
+      out.push({r,empresa:r.empresa,tipo:r.tipo,data:r.data,numero:r.numero,equip:eq,escopo:eq?'':(eqs.length>1?'Orçamento inteiro':'Sem equipamento'),serv:c.tipo,desc:c.desc||'',qtd:(+c.q1||0)*(+c.q2||0),qtxt:(+c.q1||0)+' × '+(+c.q2||0)+' dia(s)',vu:+c.vu||0,total:(+c.q1||0)*(+c.q2||0)*(+c.vu||0)});
+    }
   }
   return out;
 }
@@ -498,17 +510,32 @@ function vForm(){
   <div class="panel brk"><h3><span><span class="n">02</span>Equipamentos e serviços</span><button class="sm" data-act="add-item">+ item</button></h3><div class="tw"><table><thead><tr><th style="min-width:190px">Equipamento</th><th style="min-width:230px">Serviço</th><th class="n" style="width:84px">Qtd</th><th class="n" style="width:140px">Valor unit. (R$)</th><th class="n">Subtotal</th><th></th></tr></thead><tbody>
    ${r.itens.map((it,i)=>`<tr><td><input data-p="itens.${i}.equip" list="dl-eq" value="${h(it.equip)}" aria-label="Equipamento" autocomplete="off"></td><td><input data-p="itens.${i}.serv" list="dl-sv" value="${h(it.serv)}" aria-label="Serviço" placeholder="Ex.: Calibração em 5 pontos" autocomplete="off"></td><td><input type="number" min="0" step="any" data-t="num" data-p="itens.${i}.qtd" value="${h(it.qtd)}" aria-label="Quantidade"></td><td><input type="number" min="0" step="any" data-t="num" data-p="itens.${i}.vu" value="${h(it.vu)}" aria-label="Valor unitário"></td><td class="n num" id="si-${i}">${brl((+it.qtd||0)*(+it.vu||0))}</td><td><button class="ib" data-act="del-item" data-i="${i}" aria-label="Remover item">✕</button></td></tr>`).join('')}
   </tbody></table></div></div>
-  <div class="panel brk"><h3><span><span class="n">03</span>Diária do técnico e outros custos</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm" data-act="add-diaria">+ diária do técnico</button><button class="sm" data-act="add-custo">+ outro custo</button></span></h3><div class="tw"><table><thead><tr><th style="min-width:170px">Tipo</th><th style="min-width:160px">Descrição</th><th class="n" style="width:110px">Técnicos / qtd</th><th class="n" style="width:84px">Dias</th><th class="n" style="width:140px">Valor unit. (R$)</th><th class="n">Total</th><th></th></tr></thead><tbody>
-   ${r.custos.map((c,i)=>`<tr><td><select data-p="custos.${i}.tipo" aria-label="Tipo de custo">${CUSTOS.map(t=>`<option ${t===c.tipo?'selected':''}>${t}</option>`).join('')}</select></td><td><input data-p="custos.${i}.desc" value="${h(c.desc)}" aria-label="Descrição" autocomplete="off"></td><td><input type="number" min="0" step="any" data-t="num" data-p="custos.${i}.q1" value="${h(c.q1)}" aria-label="Técnicos ou quantidade"></td><td><input type="number" min="0" step="any" data-t="num" data-p="custos.${i}.q2" value="${h(c.q2)}" aria-label="Dias"></td><td><input type="number" min="0" step="any" data-t="num" data-p="custos.${i}.vu" value="${h(c.vu)}" aria-label="Valor unitário"></td><td class="n num" id="sc-${i}">${brl((+c.q1||0)*(+c.q2||0)*(+c.vu||0))}</td><td><button class="ib" data-act="del-custo" data-i="${i}" aria-label="Remover custo">✕</button></td></tr>`).join('')||'<tr><td colspan="7" class="lbl" style="padding:14px 10px">Sem custos adicionais. Se o orçamento tiver diária de técnico, use o botão acima.</td></tr>'}
+  <div class="panel brk"><h3><span><span class="n">03</span>Diária do técnico e outros custos</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="sm" data-act="add-diaria">+ diária do técnico</button><button class="sm" data-act="add-custo">+ outro custo</button></span></h3><div class="tw"><table><thead><tr><th style="min-width:160px">Tipo</th><th style="min-width:170px">Equipamento</th><th style="min-width:150px">Descrição</th><th class="n" style="width:110px">Técnicos / qtd</th><th class="n" style="width:84px">Dias</th><th class="n" style="width:140px">Valor unit. (R$)</th><th class="n">Total</th><th></th></tr></thead><tbody>
+   ${r.custos.map((c,i)=>`<tr><td><select data-p="custos.${i}.tipo" aria-label="Tipo de custo">${CUSTOS.map(t=>`<option ${t===c.tipo?'selected':''}>${t}</option>`).join('')}</select></td><td><select class="ceq" data-p="custos.${i}.equip" aria-label="Equipamento ligado a este custo">${eqOpts(r,c.equip)}</select></td><td><input data-p="custos.${i}.desc" value="${h(c.desc)}" aria-label="Descrição" autocomplete="off"></td><td><input type="number" min="0" step="any" data-t="num" data-p="custos.${i}.q1" value="${h(c.q1)}" aria-label="Técnicos ou quantidade"></td><td><input type="number" min="0" step="any" data-t="num" data-p="custos.${i}.q2" value="${h(c.q2)}" aria-label="Dias"></td><td><input type="number" min="0" step="any" data-t="num" data-p="custos.${i}.vu" value="${h(c.vu)}" aria-label="Valor unitário"></td><td class="n num" id="sc-${i}">${brl((+c.q1||0)*(+c.q2||0)*(+c.vu||0))}</td><td><button class="ib" data-act="del-custo" data-i="${i}" aria-label="Remover custo">✕</button></td></tr>`).join('')||'<tr><td colspan="8" class="lbl" style="padding:14px 10px">Sem custos adicionais. Se o orçamento tiver diária de técnico, use o botão acima.</td></tr>'}
   </tbody></table></div></div></div>
   <div class="dock"><div class="dock-in"><div class="t"><span class="lbl">Total do orçamento <span class="dirty" id="dirty">${S.dirty?'· não salvo':''}</span></span><b id="t-total">${brl(total(r))}</b></div>
    <span class="lbl" id="t-parts" style="color:#9aa59d">Itens ${brl(tItens(r))} · Custos ${brl(tCustos(r))}</span>
    ${S.isNew?'':pillBtn('Excluir','dng','data-act="del"')}${pillBtn('Voltar','line','data-act="back"')}${pillBtn('Salvar','gl','data-act="save"')}</div></div>`;
 }
+function eqOpts(r,sel){
+  const eqs=uniqueNames((r.itens||[]).map(i=>i.equip));
+  const auto=eqs.length===1?eqs[0]:'';
+  const label=eqs.length>1?'Orçamento inteiro':(auto?`Automático (${auto})`:'Orçamento inteiro');
+  return `<option value="" ${!sel?'selected':''}>${h(label)}</option>`+eqs.map(e=>`<option value="${h(e)}" ${key(e)===key(sel||'')?'selected':''}>${h(e)}</option>`).join('');
+}
+function refreshEqOpts(){
+  const r=S.draft;if(!r)return;
+  document.querySelectorAll('select.ceq').forEach(sel=>{
+    const p=sel.dataset.p,atual=gp(r,p)||'';
+    const novo=eqOpts(r,atual);
+    if(sel.innerHTML!==novo)sel.innerHTML=novo;
+  });
+}
 function recalc(){
   const r=S.draft;if(!r||!$('#t-total'))return;
   r.itens.forEach((it,i)=>{const e=$('#si-'+i);if(e)e.textContent=brl((+it.qtd||0)*(+it.vu||0))});
   r.custos.forEach((c,i)=>{const e=$('#sc-'+i);if(e)e.textContent=brl((+c.q1||0)*(+c.q2||0)*(+c.vu||0))});
+  refreshEqOpts();
   roll($('#t-total'),brl(total(r)));$('#t-parts').textContent=`Itens ${brl(tItens(r))} · Custos ${brl(tCustos(r))}`;
 }
 
@@ -521,7 +548,7 @@ function consultaBody(){
   const f=S.cf,ls=consultaLines();
   if(!ls.length)return `<div class="panel brk empty">${R.length?'Nenhum valor com esses filtros.':'Ainda não há orçamentos registrados.'}</div>`;
   const vus=ls.map(l=>l.vu).filter(v=>v>0);const mn=vus.length?Math.min(...vus):0,mx=vus.length?Math.max(...vus):0,av=vus.length?vus.reduce((a,b)=>a+b,0)/vus.length:0;
-  const dim={empresa:l=>l.empresa,equip:l=>l.equip||'(sem equipamento)',serv:l=>l.serv||'(sem serviço)'}[f.by];
+  const dim={empresa:l=>l.empresa,equip:l=>l.equip||l.escopo||'Orçamento inteiro',serv:l=>l.serv||'(sem serviço)'}[f.by];
   const g=new Map();for(const l of ls){const k=key(dim(l));if(!g.has(k))g.set(k,{nome:dim(l),ls:[]});g.get(k).ls.push(l)}
   const grupos=[...g.values()].map(x=>{const v=x.ls.map(l=>l.vu).filter(n=>n>0);const last=x.ls.slice().sort((a,b)=>String(b.data).localeCompare(String(a.data)))[0];return {nome:x.nome,n:x.ls.length,mn:v.length?Math.min(...v):0,mx:v.length?Math.max(...v):0,av:v.length?v.reduce((a,b)=>a+b,0)/v.length:0,last,soma:x.ls.reduce((s,l)=>s+l.total,0)}}).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   const best=new Map();for(const l of ls){const k=key(l.serv)+'|'+key(l.equip);const b=best.get(k)||{n:0,min:Infinity};b.n++;b.min=Math.min(b.min,l.vu);best.set(k,b)}
@@ -533,7 +560,7 @@ function consultaBody(){
   ${!f.serv&&!f.equip?'<p class="cnote">Para comparar preços de forma justa, filtre por um serviço ou por um equipamento.</p>':''}
   ${rail(grupos,nomeDim)}
   <div class="panel brk"><h3><span><span class="n">A</span>Resumo por ${nomeDim.toLowerCase()}</span></h3>${chart(grupos)}<div class="tw"><table><thead><tr><th>${nomeDim}</th><th class="n">Lançamentos</th><th class="n">Menor</th><th class="n">Média</th><th class="n">Maior</th><th>Último valor</th><th class="n">Soma</th></tr></thead><tbody>${grupos.map(x=>`<tr class="click" tabindex="0" data-cur="Filtrar" data-pv="${pv(x)}" data-act="filtrar" data-by="${f.by}" data-v="${h(x.nome)}" title="Filtrar por este valor"><td>${h(x.nome)}</td><td class="n">${x.n}</td><td class="n num">${brl(x.mn)}</td><td class="n num">${brl(x.av)}</td><td class="n num">${brl(x.mx)}</td><td class="num">${brl(x.last.vu)} <span class="lbl">${fd(x.last.data)}</span></td><td class="n num">${brl(x.soma)}</td></tr>`).join('')}</tbody></table></div></div>
-  <div class="panel brk"><h3><span><span class="n">B</span>Todos os lançamentos</span><button class="sm" data-act="csv">Copiar para planilha</button></h3><div class="tw"><table><thead><tr><th>Data</th><th>Orçamento</th><th>Empresa</th><th>Equipamento</th><th>Serviço</th><th class="n">Qtd</th><th class="n">Valor unit.</th><th class="n">Total</th></tr></thead><tbody>${sorted.map(l=>{const b=best.get(key(l.serv)+'|'+key(l.equip));return `<tr class="click" tabindex="0" data-cur="Abrir" data-act="edit" data-id="${h(l.r.id)}"><td>${fd(l.data)}</td><td class="num">${h(l.numero)}</td><td>${h(l.empresa)}</td><td>${h(l.equip||'—')}</td><td>${h(l.serv||'—')}${l.desc?` <span class="lbl">${h(l.desc)}</span>`:''}</td><td class="n">${h(l.qtxt)}</td><td class="n num">${brl(l.vu)} ${b.n>1&&l.vu===b.min?'<span class="chip low">menor</span>':''}</td><td class="n num">${brl(l.total)}</td></tr>`}).join('')}</tbody></table></div></div>`;
+  <div class="panel brk"><h3><span><span class="n">B</span>Todos os lançamentos</span><button class="sm" data-act="csv">Copiar para planilha</button></h3><div class="tw"><table><thead><tr><th>Data</th><th>Orçamento</th><th>Empresa</th><th>Equipamento</th><th>Serviço</th><th class="n">Qtd</th><th class="n">Valor unit.</th><th class="n">Total</th></tr></thead><tbody>${sorted.map(l=>{const b=best.get(key(l.serv)+'|'+key(l.equip));return `<tr class="click" tabindex="0" data-cur="Abrir" data-act="edit" data-id="${h(l.r.id)}"><td>${fd(l.data)}</td><td class="num">${h(l.numero)}</td><td>${h(l.empresa)}</td><td>${l.equip?h(l.equip):`<span class="lbl">${h(l.escopo||'—')}</span>`}</td><td>${h(l.serv||'—')}${l.desc?` <span class="lbl">${h(l.desc)}</span>`:''}</td><td class="n">${h(l.qtxt)}</td><td class="n num">${brl(l.vu)} ${b.n>1&&l.vu===b.min?'<span class="chip low">menor</span>':''}</td><td class="n num">${brl(l.total)}</td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 function rail(grupos,nomeDim){
   const g=grupos.filter(x=>x.av>0);
@@ -543,7 +570,9 @@ function rail(grupos,nomeDim){
    <div class="nm">${h(x.nome)}</div><div class="big2">${brl(x.av)}</div>
    <div class="gr"><div><span>Menor</span><b>${brl(x.mn)}</b></div><div><span>Maior</span><b>${brl(x.mx)}</b></div><div><span>Lançamentos</span><b>${x.n}</b></div></div>
    <div class="i" style="color:#9aa59d">Último ${brl(x.last.vu)} · ${fd(x.last.data)}</div></article>`).join('');
-  return `<section class="rail" data-rail="1"><div class="rail-h"><span>${h(nomeDim)} por média unitária</span><span>Role para avançar</span></div><div class="rail-t">${cards}</div><div class="rail-p"><i></i></div></section>`;
+  return `<section class="rail" data-rail="1"><div class="rail-h"><span>${h(nomeDim)} por média unitária · do menor ao maior</span>
+   <span class="rail-nav"><button type="button" data-act="rail" data-d="-1" aria-label="Anterior">&#8592;</button><button type="button" data-act="rail" data-d="1" aria-label="Próximo">&#8594;</button></span></div>
+   <div class="rail-t" tabindex="0" aria-label="Carrossel de ${h(nomeDim.toLowerCase())}s">${cards}</div><div class="rail-p"><i></i></div></section>`;
 }
 function chart(grupos){
   const g=grupos.filter(x=>x.av>0).sort((a,b)=>b.av-a.av).slice(0,12);
@@ -664,7 +693,9 @@ async function save(){
   const emp=canon(emps,r.empresa);r.empresa=emp;if(!emps.some(x=>key(x)===key(emp)))novos.push('empresa '+emp);
   const newEq=new Set(),newSv=new Set();
   for(const i of r.itens){i.equip=canon(eqs,i.equip);i.serv=canon(svs,i.serv);i.qtd=i.qtd===''?1:+i.qtd;i.vu=+i.vu;if(i.equip&&!eqs.some(x=>key(x)===key(i.equip)))newEq.add(i.equip);if(i.serv&&!svs.some(x=>key(x)===key(i.serv)))newSv.add(i.serv)}
-  for(const c of r.custos){c.q1=c.q1===''?1:+c.q1;c.q2=c.q2===''?1:+c.q2;c.vu=+c.vu}
+  const eqsDoOrc=uniqueNames(r.itens.map(i=>i.equip));
+  for(const c of r.custos){c.q1=c.q1===''?1:+c.q1;c.q2=c.q2===''?1:+c.q2;c.vu=+c.vu;
+    c.equip=canon(eqs,(c.equip||'').trim())||(eqsDoOrc.length===1?eqsDoOrc[0]:'');}
   r.numero=r.numero.trim();
   const dup=R.find(x=>x.id!==r.id&&key(x.numero)===key(r.numero)&&key(x.empresa)===key(r.empresa));
   if(dup&&!(await ask('Número já registrado',`Já existe o orçamento ${dup.numero} da empresa ${dup.empresa}. Salvar mesmo assim?`,'Salvar mesmo assim')))return;
@@ -694,6 +725,7 @@ document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act,i=+el.dataset.i,r=S.draft;
   switch(a){
+    case 'rail':railGo(+el.dataset.d||1);break;
     case 'tab':if(!S.draft&&S.tab===el.dataset.v){if(lenis)lenis.scrollTo(0);else scrollTo({top:0,behavior:'smooth'});break}if(!(await leave()))return;await go(()=>{S.draft=null;S.dirty=false;S.tab=el.dataset.v;render()},el.dataset.v==='consulta'?'Consultar':'Registros');break;
     case 'new':if(!(await leave()))return;await go(()=>{S.draft=blank();S.isNew=true;S.dirty=false;render()},'Novo');{const f=$('#f-numero');if(f)f.focus({preventScroll:true})}break;
     case 'edit':{if(!(await leave()))return;const o=R.find(x=>x.id===el.dataset.id);if(!o)return;await go(()=>{S.draft=clone(o);S.draft.itens=S.draft.itens||[];S.draft.custos=S.draft.custos||[];if(!S.draft.itens.length)S.draft.itens.push({equip:'',serv:'',qtd:1,vu:''});S.isNew=false;S.dirty=false;render()},'Nº '+(o.numero||''));break}
@@ -702,12 +734,12 @@ document.addEventListener('click',async e=>{
     case 'del':if(await ask('Excluir este orçamento?',`O orçamento ${r.numero} de ${r.empresa} será apagado e deixa de aparecer nas consultas.`,'Excluir')){try{await store.del(r.id)}catch(err){toast('Não foi possível excluir.','crit');return}await go(()=>{S.draft=null;S.dirty=false;render()},'Registros');toast('Orçamento excluído')}break;
     case 'add-item':r.itens.push({equip:'',serv:'',qtd:1,vu:''});S.dirty=true;render();break;
     case 'del-item':r.itens.splice(i,1);if(!r.itens.length)r.itens.push({equip:'',serv:'',qtd:1,vu:''});S.dirty=true;render();break;
-    case 'add-diaria':r.custos.push({tipo:'Diária do técnico',desc:'',q1:1,q2:1,vu:''});S.dirty=true;render();break;
-    case 'add-custo':r.custos.push({tipo:'Deslocamento',desc:'',q1:1,q2:1,vu:''});S.dirty=true;render();break;
+    case 'add-diaria':r.custos.push({tipo:'Diária do técnico',equip:'',desc:'',q1:1,q2:1,vu:''});S.dirty=true;render();break;
+    case 'add-custo':r.custos.push({tipo:'Deslocamento',equip:'',desc:'',q1:1,q2:1,vu:''});S.dirty=true;render();break;
     case 'del-custo':r.custos.splice(i,1);S.dirty=true;render();break;
     case 'by':S.cf.by=el.dataset.v;render();break;
     case 'limpar':Object.assign(S.cf,{empresa:'',equip:'',serv:'',tipo:'',de:'',ate:''});render();break;
-    case 'filtrar':{if(el.dataset.v.startsWith('('))return;S.cf[el.dataset.by]=el.dataset.v;render();break}
+    case 'filtrar':{if(el.dataset.v.startsWith('(')||el.dataset.v==='Orçamento inteiro'||el.dataset.v==='Sem equipamento')return;S.cf[el.dataset.by]=el.dataset.v;render();break}
     case 'csv':{const t=exportTsv();try{await navigator.clipboard.writeText(t);toast('Copiado. Cole na planilha.')}catch(err){openModal(`<h3>Copie o texto abaixo</h3><textarea id="csvbox" rows="10" readonly style="width:100%">${h(t)}</textarea><div class="mact"><button class="pill plain" data-mc="0">Fechar</button></div>`);modalResolve=()=>{closeModal();return true};$('#csvbox').select()}break}
     case 'snd':S.snd=!S.snd;try{localStorage.setItem('ro_snd',S.snd?'1':'0')}catch(e){}el.textContent=S.snd?'Som ligado':'Som desligado';if(S.snd)snd('clk');toast(S.snd?'Som ligado':'Som desligado');break;
     case 'bkexp':await backupExport();break;
@@ -856,20 +888,33 @@ function chartFx(){
   });
 }
 /* faixa horizontal fixada */
-let railMM=null;
 function railFx(){
   const rl=document.querySelector('.rail[data-rail]');if(!rl)return;
   const tr=rl.querySelector('.rail-t'),pr=rl.querySelector('.rail-p i');
-  const entra=vars=>gsap.from(tr.children,{opacity:0,stagger:.08,duration:T.md,scrollTrigger:{trigger:rl,start:'top 85%',once:true},...vars});
-  railMM=gsap.matchMedia();
-  railMM.add('(max-width:759px)',()=>{entra({x:40})});
-  railMM.add('(min-width:760px)',()=>{
-    const dist=()=>Math.max(0,tr.scrollWidth-rl.clientWidth+40);
-    if(dist()<40){entra({y:40});return}
-    gsap.to(tr,{x:()=>-dist(),ease:'none',scrollTrigger:{trigger:rl,start:'top 10%',end:()=>'+='+dist(),pin:true,scrub:.8,anticipatePin:1,invalidateOnRefresh:true,
-      onUpdate:s=>{if(pr)pr.style.width=(s.progress*100).toFixed(1)+'%'}}});
-    entra({y:40});
-  });
+  gsap.from(tr.children,{opacity:0,y:40,stagger:.08,duration:T.md,scrollTrigger:{trigger:rl,start:'top 85%',once:true}});
+  railSync();
+  tr.addEventListener('scroll',railSync,{passive:true});
+  /* arrastar com o mouse */
+  let down=false,x0=0,s0=0,moveu=false;
+  tr.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;down=true;moveu=false;x0=e.clientX;s0=tr.scrollLeft});
+  tr.addEventListener('pointermove',e=>{if(!down)return;const d=e.clientX-x0;if(!moveu&&Math.abs(d)>4){moveu=true;tr.classList.add('drag');tr.setPointerCapture(e.pointerId)}if(moveu)tr.scrollLeft=s0-d});
+  const up=()=>{down=false;if(moveu)requestAnimationFrame(()=>tr.classList.remove('drag'));moveu=false};
+  tr.addEventListener('pointerup',up);tr.addEventListener('pointercancel',up);
+  tr.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();railGo(e.key==='ArrowRight'?1:-1)}});
+}
+function railStep(tr){const c=tr.firstElementChild;return c?c.getBoundingClientRect().width+18:320}
+function railGo(d){
+  const tr=document.querySelector('.rail-t');if(!tr)return;
+  tr.scrollBy({left:d*railStep(tr),behavior:'smooth'});
+}
+function railSync(){
+  const rl=document.querySelector('.rail[data-rail]');if(!rl)return;
+  const tr=rl.querySelector('.rail-t'),pr=rl.querySelector('.rail-p i');
+  const max=tr.scrollWidth-tr.clientWidth;
+  if(pr)pr.style.width=(max>2?tr.scrollLeft/max*100:100).toFixed(1)+'%';
+  const bs=rl.querySelectorAll('.rail-nav button');
+  if(bs[0])bs[0].disabled=tr.scrollLeft<=2;
+  if(bs[1])bs[1].disabled=tr.scrollLeft>=max-2;
 }
 /* traço da marca se desenhando no rodapé */
 function markFx(){
@@ -921,12 +966,11 @@ function killFX(){
   if(tickFn){gsap.ticker.remove(tickFn);tickFn=null}
   skewers.forEach(t=>gsap.ticker.remove(t));skewers=[];if(cursorReset)cursorReset();
   if(fxCtx){fxCtx.revert();fxCtx=null}
-  if(railMM){railMM.revert();railMM=null}
-  mqTl=ndTw=null;disposeGL();hidePv();
+  mqTl=ndTw=null;disposeGL();hidePv(true);
 }
 function go(fn,label){
   if(!FXON){fn();scrollTo(0,0);return Promise.resolve()}
-  snd('big');hidePv();
+  snd('big');hidePv(true);
   return new Promise(res=>{
     const c=$('#curtain'),tx=$('#curtain-t');
     gsap.killTweensOf([c,tx]);
@@ -958,7 +1002,7 @@ function movePv(x,y){
   if(pvX){pvX(nx);pvY(ny)}
 }
 function pruneST(){if(!FXON)return;ScrollTrigger.getAll().forEach(t=>{const tr=t.trigger;if(tr&&!document.body.contains(tr))t.kill()})}
-function hidePv(){const p=$('#pv');if(!p||!pvOn)return;pvOn=false;gsap.to(p,{opacity:0,scale:.96,duration:.2})}
+function hidePv(hard){const p=$('#pv');if(!p)return;pvOn=false;gsap.killTweensOf(p);if(hard)gsap.set(p,{opacity:0,scale:.96});else gsap.to(p,{opacity:0,scale:.96,duration:.2})}
 function tabsInd(hover,anim){
   const tabs=document.querySelector('.tabs');if(!tabs)return;
   const ind=document.querySelector('#tind');const act=tabs.querySelector('[aria-current="page"]');const tgt=hover||act;
